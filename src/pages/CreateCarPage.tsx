@@ -1,49 +1,157 @@
-import { useState } from 'react';
+import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
+import { useForm } from 'react-hook-form';
 import { useNavigate } from 'react-router';
-import { createCar } from '../services/carService';
-import { BodyType, FuelType, type NewCar } from '../models/Car';
-import CarForm from '../components/CarForm';
+import type { CarFormValues } from '../models/CarFormValues';
+import { createCar, getFeatures } from '../services/carService';
+import { queryKeys } from '../queries/queryKeys';
 
 export default function CreateCarPage() {
     const navigate = useNavigate();
-    const [isSubmitting, setIsSubmitting] = useState(false);
-    const [error, setError] = useState<string | null>(null);
+    const queryClient = useQueryClient();
+    const {
+        register,
+        handleSubmit,
+        formState: { errors },
+    } = useForm<CarFormValues>({
+        defaultValues: {
+            brand: '',
+            model: '',
+            doorsNumber: 5,
+            luggageCapacity: 400,
+            engineCapacity: 1600,
+            fuelType: 0,
+            productionDate: '',
+            averageFuelConsumption: 6.5,
+            bodyType: 0,
+            featureIds: [],
+        },
+    });
 
-    async function handleSubmit(event: React.SubmitEvent<HTMLFormElement>) {
-        event.preventDefault();
-        const formData = new FormData(event.currentTarget);
-        const newCar: NewCar = {
-            brand: formData.get('brand') as string,
-            model: formData.get('model') as string,
-            doorsNumber: Number(formData.get('doorsNumber')),
-            luggageCapacity: Number(formData.get('luggageCapacity')),
-            engineCapacity: Number(formData.get('engineCapacity')),
-            averageFuelConsumption: Number(formData.get('averageFuelConsumption')),
-            productionDate: formData.get('productionDate') as string,
-            bodyType: Number(formData.get('bodyType')) as BodyType,
-            fuelType: Number(formData.get('fuelType')) as FuelType,
-        };
+    const {
+        data: features = [],
+        isPending: featuresPending,
+        isError: featuresError,
+        error: featuresErrorDetails,
+    } = useQuery({
+        queryKey: queryKeys.features,
+        queryFn: ({ signal }) => getFeatures(signal),
+    });
 
-        try {
-            setIsSubmitting(true);
-            setError(null);
-            await createCar(newCar);
-            navigate('/cars');
-        } catch (caughtError) {
-            setError(caughtError instanceof Error ? caughtError.message : 'Nieznany błąd');
-            setIsSubmitting(false);
-        }
+    const createMutation = useMutation({
+        mutationFn: createCar,
+        onSuccess: (createdCar) => {
+            queryClient.invalidateQueries({ queryKey: queryKeys.cars });
+            navigate(`/cars/${createdCar.id}`);
+        },
+    });
+
+    function onSubmit(values: CarFormValues) {
+        createMutation.mutate(values);
     }
 
     return (
-        <section className="page">
-            <h1>Dodaj nowy samochód</h1>
-            {error && <p className="error">{error}</p>}
-            <CarForm
-                isSubmitting={isSubmitting}
-                submitLabel={isSubmitting ? 'Dodawanie...' : 'Dodaj samochód'}
-                onSubmit={handleSubmit}
-            />
+        <section>
+            <h1>Dodaj samochód</h1>
+            {createMutation.isError && (
+                <p className="alert alert-danger">{createMutation.error.message}</p>
+            )}
+            <form className="card p-4" onSubmit={handleSubmit(onSubmit)}>
+                <div className="mb-3">
+                    <label className="form-label">Marka</label>
+                    <input className="form-control" {...register('brand', {
+                        required: 'Marka jest wymagana',
+                        minLength: { value: 2, message: 'Marka musi mieć co najmniej 2 znaki' },
+                    })} />
+                    {errors.brand && <p className="text-danger">{errors.brand.message}</p>}
+                </div>
+                <div className="mb-3">
+                    <label className="form-label">Model</label>
+                    <input className="form-control" {...register('model', { required: 'Model jest wymagany' })} />
+                    {errors.model && <p className="text-danger">{errors.model.message}</p>}
+                </div>
+                <div className="mb-3">
+                    <label className="form-label">Liczba drzwi</label>
+                    <input className="form-control" type="number" {...register('doorsNumber', {
+                        valueAsNumber: true,
+                        required: 'Podaj liczbę drzwi',
+                        min: { value: 2, message: 'Minimum 2 drzwi' },
+                        max: { value: 5, message: 'Maksimum 5 drzwi' },
+                    })} />
+                    {errors.doorsNumber && <p className="text-danger">{errors.doorsNumber.message}</p>}
+                </div>
+                <div className="mb-3">
+                    <label className="form-label">Pojemność bagażnika [l]</label>
+                    <input className="form-control" type="number" {...register('luggageCapacity', {
+                        valueAsNumber: true,
+                        required: 'Podaj pojemność bagażnika',
+                        min: { value: 0, message: 'Wartość nie może być ujemna' },
+                    })} />
+                </div>
+                <div className="mb-3">
+                    <label className="form-label">Pojemność silnika [cm³]</label>
+                    <input className="form-control" type="number" {...register('engineCapacity', {
+                        valueAsNumber: true,
+                        required: 'Podaj pojemność silnika',
+                        min: { value: 1, message: 'Wartość musi być dodatnia' },
+                    })} />
+                </div>
+                <div className="mb-3">
+                    <label className="form-label">Rodzaj paliwa</label>
+                    <select className="form-select" {...register('fuelType', { valueAsNumber: true })}>
+                        <option value="0">Petrol</option>
+                        <option value="1">Diesel</option>
+                        <option value="2">Hybrid</option>
+                        <option value="3">Electric</option>
+                        <option value="4">LPG</option>
+                    </select>
+                </div>
+                <div className="mb-3">
+                    <label className="form-label">Data produkcji</label>
+                    <input className="form-control" type="date" {...register('productionDate', {
+                        required: 'Podaj datę produkcji',
+                    })} />
+                    {errors.productionDate && <p className="text-danger">{errors.productionDate.message}</p>}
+                </div>
+                <div className="mb-3">
+                    <label className="form-label">Średnie spalanie [l/100 km]</label>
+                    <input className="form-control" type="number" step="0.1" {...register('averageFuelConsumption', {
+                        valueAsNumber: true,
+                        required: 'Podaj średnie spalanie',
+                        min: { value: 0.1, message: 'Wartość musi być dodatnia' },
+                    })} />
+                </div>
+                <div className="mb-3">
+                    <label className="form-label">Typ nadwozia</label>
+                    <select className="form-select" {...register('bodyType', { valueAsNumber: true })}>
+                        <option value="0">Hatchback</option>
+                        <option value="1">Sedan</option>
+                        <option value="2">Kombi</option>
+                        <option value="3">SUV</option>
+                        <option value="4">Roadster</option>
+                    </select>
+                </div>
+                <div className="mb-3">
+                    <label className="form-label">Wyposażenie</label>
+                    {featuresPending && <p>Ładowanie wyposażenia...</p>}
+                    {featuresError && <p className="text-danger">{featuresErrorDetails.message}</p>}
+                    {!featuresPending && !featuresError && (
+                        <div className="row">
+                            {features.map((feature) => (
+                                <div className="col-md-6" key={feature.id}>
+                                    <label className="form-check">
+                                        <input className="form-check-input" type="checkbox" value={feature.id}
+                                            {...register('featureIds')} />
+                                        <span className="form-check-label">{feature.name}</span>
+                                    </label>
+                                </div>
+                            ))}
+                        </div>
+                    )}
+                </div>
+                <button className="btn btn-primary" type="submit" disabled={createMutation.isPending}>
+                    {createMutation.isPending ? 'Zapisywanie...' : 'Dodaj samochód'}
+                </button>
+            </form>
         </section>
     );
 }

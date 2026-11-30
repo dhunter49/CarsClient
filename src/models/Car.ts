@@ -1,3 +1,6 @@
+import type { CarPhoto } from "./CarPhoto";
+import type { Feature } from "./Feature";
+
 export const FuelType = {
     Petrol: 0,
     Diesel: 1,
@@ -51,16 +54,18 @@ export const bodyTypeNames: Record<BodyType, string> = {
 };
 
 export interface Car {
-    id: string;
-    brand: string;
-    model: string;
-    doorsNumber: number;
-    luggageCapacity: number;
-    engineCapacity: number;
-    fuelType: FuelType;
-    productionDate: string;
-    averageFuelConsumption: number;
-    bodyType: BodyType;
+	id: string;
+	brand: string;
+	model: string;
+	doorsNumber: number;
+	luggageCapacity: number;
+	engineCapacity: number;
+	fuelType: FuelType;
+	productionDate: string;
+	averageFuelConsumption: number;
+	bodyType: BodyType;
+	photos: CarPhoto[];
+	features: Feature[];
 }
 
 export type NewCar = Omit<Car, 'id'>;

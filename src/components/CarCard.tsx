@@ -26,7 +26,7 @@ export default function CarCard({ car }: CarCardProps) {
         );
 
     return (
-        <article className="car-card">
+        <article className="car-card card p-3">
             <h2>{car.brand} {car.model}</h2>
             <p>Rok produkcji: {car.productionDate}</p>
             <p>Rodzaj paliwa: {fuelTypeNames[car.fuelType]}</p>
@@ -43,6 +43,7 @@ export default function CarCard({ car }: CarCardProps) {
             </button>
             <button
                 type="button"
+                className="btn btn-secondary me-2"
                 onClick={() => navigate(`/cars/${car.id}`)}
             >
                 Szczegóły
